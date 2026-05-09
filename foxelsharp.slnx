@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/Client/">
+    <Project Path="Client/foxelsharp.fsproj" />
+  </Folder>
+  <Folder Name="/Graphics/">
+    <Project Path="Graphics/foxelsharp-graphics.fsproj" />
+  </Folder>
+  <Folder Name="/Physics/">
+    <Project Path="Physics/foxelsharp-physics.fsproj" />
+  </Folder>
+</Solution>

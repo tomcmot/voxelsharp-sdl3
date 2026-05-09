@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Foxel.Graphics</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="RenderSystem.fs" />
+    <Compile Include="Entry.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SDL3-CS" Version="3.4.2" />
+  </ItemGroup>
+</Project>
