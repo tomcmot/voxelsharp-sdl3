@@ -124,16 +124,14 @@ let private uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) =
     let copyPass = SDL.BeginGPUCopyPass cmdBuff
 
     let transferData = SDL.MapGPUTransferBuffer(gpu, transferBuffer, false)
-    let ptr = NativeInterop.NativePtr.ofNativeInt<Vertex> transferData
-    NativeInterop.NativePtr.set ptr 0 vertices.[0]
-    NativeInterop.NativePtr.set ptr 1 vertices.[1]
-    NativeInterop.NativePtr.set ptr 2 vertices.[2]
+    let dataSpan = Span<Vertex>(NativeInterop.NativePtr.toVoidPtr (NativeInterop.NativePtr.ofNativeInt<Vertex> transferData), 3)
+    vertices.CopyTo dataSpan
     SDL.UnmapGPUTransferBuffer(gpu, transferBuffer)
-    let mutable source = SDL.GPUTransferBufferLocation(
+    let source = SDL.GPUTransferBufferLocation(
         TransferBuffer = transferBuffer,
         Offset = 0u
     )
-    let mutable dest = SDL.GPUBufferRegion(
+    let dest = SDL.GPUBufferRegion(
         Buffer = buffer,
         Offset = 0u,
         Size = uint32 (sizeof<Vertex> * 3)
@@ -148,14 +146,14 @@ let Render gpu window =
     let vertexShader = loadShader gpu "main-vert.spv"
     let fragmentShader = loadShader gpu "main-frag.spv"
 
-    let mutable bufferDescriptions = [|
+    let bufferDescriptions = [|
         SDL.GPUVertexBufferDescription(
             Slot = 0u,
             InputRate = SDL.GPUVertexInputRate.Vertex,
             Pitch = (sizeof<Vertex> |> uint32)
         )
     |]
-    let mutable attributeDescriptions = [|
+    let attributeDescriptions = [|
         SDL.GPUVertexAttribute(
             BufferSlot = 0u,
             Location = 0u,
@@ -177,7 +175,7 @@ let Render gpu window =
             SDL.GPUColorTargetDescription(Format=SDL.GetGPUSwapchainTextureFormat (gpu, window))
         |]
         use cdescPtr = fixed c
-        let mutable pipelineInfo = SDL.GPUGraphicsPipelineCreateInfo(
+        let pipelineInfo = SDL.GPUGraphicsPipelineCreateInfo(
             VertexShader = vertexShader,
             FragmentShader = fragmentShader,
             PrimitiveType = SDL.GPUPrimitiveType.TriangleList,
@@ -200,14 +198,13 @@ let Render gpu window =
     SDL.ReleaseGPUShader (gpu, fragmentShader)
     
     let vertexBuffer = 
-        let mutable bufferInfo = SDL.GPUBufferCreateInfo(
+        let bufferInfo = SDL.GPUBufferCreateInfo(
             Size = uint (sizeof<Vertex> * 3),
             Usage = SDL.GPUBufferUsageFlags.Vertex
         )
         SDL.CreateGPUBuffer(gpu, &bufferInfo)
     uploadDataToBuffer gpu vertexBuffer
     let renderer entities d =
-
         let cmdBuff = SDL.AcquireGPUCommandBuffer gpu
         if cmdBuff = 0n then
             failwith (sprintf "Failed to acquire GPU command buffer: %s" (SDL.GetError()))
@@ -227,16 +224,18 @@ let Render gpu window =
         if renderPass = 0n then
             failwith (sprintf "Failed to begin GPU render pass: %s" (SDL.GetError()))
         SDL.BindGPUGraphicsPipeline(renderPass, pipeline)
-        let mutable binding = 
+        let binding = 
             [|
                 SDL.GPUBufferBinding(
                     Buffer=vertexBuffer,
                     Offset=0u
                 )
             |]
+
         SDL.BindGPUVertexBuffers (renderPass, 0u, binding, 1u)
         SDL.DrawGPUPrimitives(renderPass, 3u, 1u, 0u, 0u)
-
         SDL.EndGPURenderPass renderPass
         SDL.SubmitGPUCommandBuffer cmdBuff |> ignore
-    renderer
+    renderer, fun () -> 
+        SDL.ReleaseGPUBuffer(gpu, vertexBuffer)
+        SDL.ReleaseGPUGraphicsPipeline(gpu, pipeline)
