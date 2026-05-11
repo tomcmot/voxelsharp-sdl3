@@ -18,6 +18,7 @@ type Systems =
 type Vertex =
     {
         Position: Vector3
+        Color: Vector4
     }
 let mutable private lastTime = 0UL
 
@@ -121,9 +122,9 @@ let debugBuffer (gpu: nativeint) (buffer: nativeint) (size: uint32) =
 
 let uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) =
     let vertices = [|
-        {Position = Vector3(0f, 0f, 0f); }
-        {Position = Vector3(1f, 1f, 0f); }
-        {Position = Vector3(0f, 1f, 0f); }
+        {Position = Vector3(0f, 0f, 0f); Color = Vector4(0f, 0f, 0f, 1f) }
+        {Position = Vector3(1f, 1f, 0f); Color = Vector4(1f, 0f, 0f, 1f) }
+        {Position = Vector3(0f, 1f, 0f); Color = Vector4(0f, 1f, 0f, 1f) }
     |]
     let transferInfo = SDL.GPUTransferBufferCreateInfo(
         Usage = SDL.GPUTransferBufferUsage.Upload,
@@ -160,7 +161,7 @@ let uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) =
     
     ()
 let run {InputSystems=inputSystems; DeltaSystems=deltaSystems; CleanupSystems=cleanupSystems} =
-    printf "sizeof Vertex: %d\n" (sizeof<Vertex>)
+    printf "sizeof Vertex: %d\n" (Marshal.OffsetOf<Vertex>"Color@")
     if SDL.Init SDL.InitFlags.Video |> not then
         failwith (sprintf "Failed to initialize SDL: %s" (SDL.GetError()))
 
@@ -180,7 +181,7 @@ let run {InputSystems=inputSystems; DeltaSystems=deltaSystems; CleanupSystems=cl
         SDL.GPUVertexBufferDescription(
             Slot = 0u,
             InputRate = SDL.GPUVertexInputRate.Vertex,
-            Pitch = 12u
+            Pitch = (sizeof<Vertex> |> uint32)
         )
     |]
     let mutable attributeDescriptions = [|
@@ -189,6 +190,12 @@ let run {InputSystems=inputSystems; DeltaSystems=deltaSystems; CleanupSystems=cl
             Location = 0u,
             Offset = 0u,
             Format= SDL.GPUVertexElementFormat.Float3
+        )
+        SDL.GPUVertexAttribute(
+            BufferSlot = 0u,
+            Location = 1u,
+            Offset = 12u,
+            Format= SDL.GPUVertexElementFormat.Float4
         )
     |]
 
@@ -204,7 +211,7 @@ let run {InputSystems=inputSystems; DeltaSystems=deltaSystems; CleanupSystems=cl
             FragmentShader = fragmentShader,
             PrimitiveType = SDL.GPUPrimitiveType.TriangleList,
             VertexInputState = SDL.GPUVertexInputState(
-                NumVertexAttributes = 1u,
+                NumVertexAttributes = 2u,
                 NumVertexBuffers = 1u,
                 VertexBufferDescriptions = NativeInterop.NativePtr.toNativeInt bdescPtr,
                 VertexAttributes = NativeInterop.NativePtr.toNativeInt adescPtr
@@ -228,7 +235,7 @@ let run {InputSystems=inputSystems; DeltaSystems=deltaSystems; CleanupSystems=cl
         )
         SDL.CreateGPUBuffer(gpu, &bufferInfo)
     uploadDataToBuffer gpu vertexBuffer
-    // debugBuffer gpu vertexBuffer (uint32 (sizeof<Vertex> * 3))
+    debugBuffer gpu vertexBuffer (uint32 (sizeof<Vertex> * 3))
     let mutable loop = true
     while loop do
         let delta = tick()
