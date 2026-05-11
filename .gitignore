@@ -1,3 +1,4 @@
 */bin
 */obj
 scripts/dxc
+assets/shaders/*.spv

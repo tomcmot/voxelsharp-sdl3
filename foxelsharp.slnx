@@ -8,4 +8,7 @@
   <Folder Name="/Physics/">
     <Project Path="Physics/foxelsharp-physics.fsproj" />
   </Folder>
+  <Folder Name="/Shared/">
+    <Project Path="Shared/foxelsharp-shared.fsproj" />
+  </Folder>
 </Solution>

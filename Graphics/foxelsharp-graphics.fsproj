@@ -5,10 +5,15 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Texture.fs" />
+    <Compile Include="ChunkRenderer.fs" />
     <Compile Include="RenderSystem.fs" />
     <Compile Include="Entry.fs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="SDL3-CS" Version="3.4.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Shared\foxelsharp-shared.fsproj" />
   </ItemGroup>
 </Project>

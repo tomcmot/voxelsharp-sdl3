@@ -20,7 +20,7 @@ type ShaderCounts =
         StorageBuffers: uint32
         StorageTextures: uint32
     }
-let private shaderCounts (filename: string) =
+let inline private shaderCounts (filename: string) =
     match filename with
     | "main-vert.spv" ->  
         {
@@ -106,7 +106,7 @@ let private debugBuffer (gpu: nativeint) (buffer: nativeint) (size: uint32) =
 
 let private uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) =
     let vertices = [|
-        {Position = Vector3(0f, 0f, 0f); Color = Vector4(0f, 0f, 0f, 1f) }
+        {Position = Vector3(0f, 0f, 0f); Color = Vector4(0f, 0f, 1f, 1f) }
         {Position = Vector3(1f, 1f, 0f); Color = Vector4(1f, 0f, 0f, 1f) }
         {Position = Vector3(0f, 1f, 0f); Color = Vector4(0f, 1f, 0f, 1f) }
     |]

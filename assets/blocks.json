@@ -1,0 +1,6 @@
+[
+    {"display": "Air", "solid": false},
+    {"display": "Dirt", "texture":"dirt.png", "solid": true},
+    {"display": "Grass", "texture": "grass_top.png", "solid": true},
+    {"display": "Lamp", "texture": "lamp_on.png", "solid": true}
+]
