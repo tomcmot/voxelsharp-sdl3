@@ -11,7 +11,7 @@ open SDL3
 type Vertex =
     {
         Position: Vector3
-        Color: Vector4
+        UV: Vector2
     }
 type ShaderCounts =
     {
@@ -31,7 +31,7 @@ let inline private shaderCounts (filename: string) =
         }
     | "main-frag.spv" ->  
         {
-            Samplers = 0u
+            Samplers = 1u
             UniformBuffers = 0u
             StorageBuffers = 0u
             StorageTextures = 0u
@@ -103,15 +103,10 @@ let private debugBuffer (gpu: nativeint) (buffer: nativeint) (size: uint32) =
     SDL.UnmapGPUTransferBuffer(gpu, transferBuffer)
     SDL.ReleaseGPUTransferBuffer(gpu, transferBuffer)
 
-let private uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) =
-    let vertices = [|
-        {Position = Vector3(0f, 0f, 0f); Color = Vector4(0f, 0f, 1f, 1f) }
-        {Position = Vector3(1f, 1f, 0f); Color = Vector4(1f, 0f, 0f, 1f) }
-        {Position = Vector3(0f, 1f, 0f); Color = Vector4(0f, 1f, 0f, 1f) }
-    |]
+let private uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) (vertices: Vertex array) =
     let transferInfo = SDL.GPUTransferBufferCreateInfo(
         Usage = SDL.GPUTransferBufferUsage.Upload,
-        Size = uint32 (sizeof<Vertex> * 3)
+        Size = uint32 (sizeof<Vertex> * vertices.Length)
     )
     let transferBuffer = SDL.CreateGPUTransferBuffer(gpu, &transferInfo)
     if transferBuffer = 0n then
@@ -123,7 +118,7 @@ let private uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) =
     let copyPass = SDL.BeginGPUCopyPass cmdBuff
 
     let transferData = SDL.MapGPUTransferBuffer(gpu, transferBuffer, false)
-    let dataSpan = Span<Vertex>(NativeInterop.NativePtr.toVoidPtr (NativeInterop.NativePtr.ofNativeInt<Vertex> transferData), 3)
+    let dataSpan = Span<Vertex>(NativeInterop.NativePtr.toVoidPtr (NativeInterop.NativePtr.ofNativeInt<Vertex> transferData), vertices.Length)
     vertices.CopyTo dataSpan
     SDL.UnmapGPUTransferBuffer(gpu, transferBuffer)
     let source = SDL.GPUTransferBufferLocation(
@@ -133,7 +128,7 @@ let private uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) =
     let dest = SDL.GPUBufferRegion(
         Buffer = buffer,
         Offset = 0u,
-        Size = uint32 (sizeof<Vertex> * 3)
+        Size = uint32 (sizeof<Vertex> * vertices.Length)
     )
     SDL.UploadToGPUBuffer(copyPass, &source, & dest, false)
     SDL.EndGPUCopyPass copyPass
@@ -144,15 +139,27 @@ let private uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) =
 
 let mutable pipeline = 0n
 let mutable vertexBuffer = 0n
+let mutable sampler = 0n
+let mutable texture = 0n
 let render (gpu, window) d =
     //#region initialize
     if vertexBuffer = 0n then
+
+        let vertices = [|
+            {Position = Vector3(0f, 0f, 0f); UV = Vector2(1f, 0f)}
+            {Position = Vector3(1f, 1f, 0f); UV = Vector2(0f, 1f) }
+            {Position = Vector3(0f, 1f, 0f); UV = Vector2(0f, 0f) }
+            {Position = Vector3(0f, 0f, 0f); UV = Vector2(1f, 0f)}
+            {Position = Vector3(1f, 0f, 0f); UV = Vector2(1f, 1f) }
+            {Position = Vector3(1f, 1f, 0f); UV = Vector2(0f, 1f) }
+        |]
         let bufferInfo = SDL.GPUBufferCreateInfo(
-            Size = uint (sizeof<Vertex> * 3),
+            Size = uint (sizeof<Vertex> * vertices.Length),
             Usage = SDL.GPUBufferUsageFlags.Vertex
         )
         vertexBuffer <- SDL.CreateGPUBuffer(gpu, &bufferInfo)
-        uploadDataToBuffer gpu vertexBuffer
+        SDL.SetGPUBufferName (gpu, vertexBuffer, "Vertexes!")
+        uploadDataToBuffer gpu vertexBuffer vertices
     if pipeline = 0n then
         let vertexShader = loadShader gpu "main-vert.spv"
         let fragmentShader = loadShader gpu "main-frag.spv"
@@ -175,7 +182,7 @@ let render (gpu, window) d =
                 BufferSlot = 0u,
                 Location = 1u,
                 Offset = 12u,
-                Format= SDL.GPUVertexElementFormat.Float4
+                Format= SDL.GPUVertexElementFormat.Float2
             )
         |]
 
@@ -206,6 +213,11 @@ let render (gpu, window) d =
             failwith (sprintf "Failed to create graphics pipeline: %s" (SDL.GetError()))
         SDL.ReleaseGPUShader (gpu, vertexShader)
         SDL.ReleaseGPUShader (gpu, fragmentShader)
+
+    if sampler = 0n then
+        texture <- Texture.loadTexture (Path.Combine [|AppContext.BaseDirectory; "textures"; "blocks"; "dirt.png"|]) gpu
+        sampler <- Texture.makeSampler gpu
+
     //#endregion
     let cmdBuff = SDL.AcquireGPUCommandBuffer gpu
     if cmdBuff = 0n then
@@ -231,8 +243,8 @@ let render (gpu, window) d =
                 Offset=0u
             )
         |]
-
+    SDL.BindGPUFragmentSamplers(renderPass, 0u, [|SDL.GPUTextureSamplerBinding(Sampler=sampler, Texture=texture)|], 1u)
     SDL.BindGPUVertexBuffers (renderPass, 0u, binding, 1u)
-    SDL.DrawGPUPrimitives(renderPass, 3u, 1u, 0u, 0u)
+    SDL.DrawGPUPrimitives(renderPass, 6u, 1u, 0u, 0u)
     SDL.EndGPURenderPass renderPass
     SDL.SubmitGPUCommandBuffer cmdBuff |> ignore
