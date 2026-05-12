@@ -20,13 +20,13 @@ let Generate (blocks: BlockSource) f =
     | Error  e -> failwith e
 
 let exampleGenerator (blocks: BlockSource) =
-    let blockIndexes = findAll [|"Air";  "Dirt"; "Grass"; "Lamp"|] blocks
+    let blockIndexes = findAll [|"core:air";  "core:dirt"; "core:grass"; "core:lamp"|] blocks
     if blockIndexes.Count = 4 then
         Ok (fun (struct(x,y,z)) ->
-            if y < 3 then blockIndexes |> Map.find "Dirt"
-            elif y = 4 then blockIndexes |> Map.find "Grass"
-            elif x = z && x = 8 then blockIndexes |> Map.find "Lamp"
-            else blockIndexes |> Map.find "Air")
+            if y < 3 then blockIndexes |> Map.find "core:dirt"
+            elif y = 4 then blockIndexes |> Map.find "core:grass"
+            elif x = z && x = 8 then blockIndexes |> Map.find "core:lamp"
+            else blockIndexes |> Map.find "core:air")
     else
         Error (sprintf "Could not find all blocks; found %A\n" blockIndexes)
 
