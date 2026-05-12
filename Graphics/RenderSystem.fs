@@ -47,8 +47,7 @@ let private loadShader gpu (filename:string) =
         then "VSMain"
         else "FSMain"
     let path = Path.Combine [|AppContext.BaseDirectory; "shaders"; filename|]
-    let mutable size = 0un
-    let code = SDL.LoadFile (path, &size)
+    let code, size = SDL.LoadFile path
     if code = 0n then
         failwith (sprintf "Failed to load shader: %s" (SDL.GetError()))
     let {Samplers=samplers; UniformBuffers=uniformBuffers; StorageBuffers=storageBuffers; StorageTextures=storageTextures} = shaderCounts filename
@@ -142,33 +141,44 @@ let private uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) =
     SDL.ReleaseGPUTransferBuffer(gpu, transferBuffer)
     
     ()
-let Render gpu window = 
-    let vertexShader = loadShader gpu "main-vert.spv"
-    let fragmentShader = loadShader gpu "main-frag.spv"
 
-    let bufferDescriptions = [|
-        SDL.GPUVertexBufferDescription(
-            Slot = 0u,
-            InputRate = SDL.GPUVertexInputRate.Vertex,
-            Pitch = (sizeof<Vertex> |> uint32)
+let mutable pipeline = 0n
+let mutable vertexBuffer = 0n
+let render (gpu, window) d =
+    //#region initialize
+    if vertexBuffer = 0n then
+        let bufferInfo = SDL.GPUBufferCreateInfo(
+            Size = uint (sizeof<Vertex> * 3),
+            Usage = SDL.GPUBufferUsageFlags.Vertex
         )
-    |]
-    let attributeDescriptions = [|
-        SDL.GPUVertexAttribute(
-            BufferSlot = 0u,
-            Location = 0u,
-            Offset = 0u,
-            Format= SDL.GPUVertexElementFormat.Float3
-        )
-        SDL.GPUVertexAttribute(
-            BufferSlot = 0u,
-            Location = 1u,
-            Offset = 12u,
-            Format= SDL.GPUVertexElementFormat.Float4
-        )
-    |]
+        vertexBuffer <- SDL.CreateGPUBuffer(gpu, &bufferInfo)
+        uploadDataToBuffer gpu vertexBuffer
+    if pipeline = 0n then
+        let vertexShader = loadShader gpu "main-vert.spv"
+        let fragmentShader = loadShader gpu "main-frag.spv"
 
-    let pipeline = 
+        let bufferDescriptions = [|
+            SDL.GPUVertexBufferDescription(
+                Slot = 0u,
+                InputRate = SDL.GPUVertexInputRate.Vertex,
+                Pitch = (sizeof<Vertex> |> uint32)
+            )
+        |]
+        let attributeDescriptions = [|
+            SDL.GPUVertexAttribute(
+                BufferSlot = 0u,
+                Location = 0u,
+                Offset = 0u,
+                Format= SDL.GPUVertexElementFormat.Float3
+            )
+            SDL.GPUVertexAttribute(
+                BufferSlot = 0u,
+                Location = 1u,
+                Offset = 12u,
+                Format= SDL.GPUVertexElementFormat.Float4
+            )
+        |]
+
         use adescPtr = fixed attributeDescriptions
         use bdescPtr = fixed bufferDescriptions
         let c = [|
@@ -190,52 +200,39 @@ let Render gpu window =
                 ColorTargetDescriptions = NativeInterop.NativePtr.toNativeInt cdescPtr
             )
         )
-        SDL.CreateGPUGraphicsPipeline(gpu, &pipelineInfo)
-    
-    if pipeline = 0n then
-        failwith (sprintf "Failed to create graphics pipeline: %s" (SDL.GetError()))
-    SDL.ReleaseGPUShader (gpu, vertexShader)
-    SDL.ReleaseGPUShader (gpu, fragmentShader)
-    
-    let vertexBuffer = 
-        let bufferInfo = SDL.GPUBufferCreateInfo(
-            Size = uint (sizeof<Vertex> * 3),
-            Usage = SDL.GPUBufferUsageFlags.Vertex
-        )
-        SDL.CreateGPUBuffer(gpu, &bufferInfo)
-    uploadDataToBuffer gpu vertexBuffer
-    let renderer entities d =
-        let cmdBuff = SDL.AcquireGPUCommandBuffer gpu
-        if cmdBuff = 0n then
-            failwith (sprintf "Failed to acquire GPU command buffer: %s" (SDL.GetError()))
-        let mutable swapTexture = 0n
-        let mutable swapWidth = 0u
-        let mutable swapHeight = 0u
-        if SDL.WaitAndAcquireGPUSwapchainTexture (cmdBuff, window, &swapTexture, &swapWidth, &swapHeight) |> not then
-            failwith (sprintf "Failed to acquire swapchain texture: %s" (SDL.GetError()))
-        let colorTargetInfo = SDL.GPUColorTargetInfo(
-            ClearColor= SDL.FColor(R=0.25f, G=0.5f, B=0.75f, A=1.0f),
-            LoadOp = SDL.GPULoadOp.Clear,
-            StoreOp = SDL.GPUStoreOp.Store,
-            Texture = swapTexture
-        )
-        let colorTargets = [|colorTargetInfo|]
-        let renderPass = SDL.BeginGPURenderPass (cmdBuff, &colorTargets, 1u, IntPtr.Zero)
-        if renderPass = 0n then
-            failwith (sprintf "Failed to begin GPU render pass: %s" (SDL.GetError()))
-        SDL.BindGPUGraphicsPipeline(renderPass, pipeline)
-        let binding = 
-            [|
-                SDL.GPUBufferBinding(
-                    Buffer=vertexBuffer,
-                    Offset=0u
-                )
-            |]
+        pipeline <- SDL.CreateGPUGraphicsPipeline(gpu, &pipelineInfo)
+        
+        if pipeline = 0n then
+            failwith (sprintf "Failed to create graphics pipeline: %s" (SDL.GetError()))
+        SDL.ReleaseGPUShader (gpu, vertexShader)
+        SDL.ReleaseGPUShader (gpu, fragmentShader)
+    //#endregion
+    let cmdBuff = SDL.AcquireGPUCommandBuffer gpu
+    if cmdBuff = 0n then
+        failwith (sprintf "Failed to acquire GPU command buffer: %s" (SDL.GetError()))
+    let success, swapTexture, swapW, swapH = SDL.WaitAndAcquireGPUSwapchainTexture (cmdBuff, window)
+    if success |> not then
+        failwith (sprintf "Failed to acquire swapchain texture: %s" (SDL.GetError()))
+    let colorTargetInfo = SDL.GPUColorTargetInfo(
+        ClearColor= SDL.FColor(R=0.25f, G=0.5f, B=0.75f, A=1.0f),
+        LoadOp = SDL.GPULoadOp.Clear,
+        StoreOp = SDL.GPUStoreOp.Store,
+        Texture = swapTexture
+    )
+    let colorTargets = [|colorTargetInfo|]
+    let renderPass = SDL.BeginGPURenderPass (cmdBuff, &colorTargets, 1u, IntPtr.Zero)
+    if renderPass = 0n then
+        failwith (sprintf "Failed to begin GPU render pass: %s" (SDL.GetError()))
+    SDL.BindGPUGraphicsPipeline(renderPass, pipeline)
+    let binding = 
+        [|
+            SDL.GPUBufferBinding(
+                Buffer=vertexBuffer,
+                Offset=0u
+            )
+        |]
 
-        SDL.BindGPUVertexBuffers (renderPass, 0u, binding, 1u)
-        SDL.DrawGPUPrimitives(renderPass, 3u, 1u, 0u, 0u)
-        SDL.EndGPURenderPass renderPass
-        SDL.SubmitGPUCommandBuffer cmdBuff |> ignore
-    renderer, fun () -> 
-        SDL.ReleaseGPUBuffer(gpu, vertexBuffer)
-        SDL.ReleaseGPUGraphicsPipeline(gpu, pipeline)
+    SDL.BindGPUVertexBuffers (renderPass, 0u, binding, 1u)
+    SDL.DrawGPUPrimitives(renderPass, 3u, 1u, 0u, 0u)
+    SDL.EndGPURenderPass renderPass
+    SDL.SubmitGPUCommandBuffer cmdBuff |> ignore

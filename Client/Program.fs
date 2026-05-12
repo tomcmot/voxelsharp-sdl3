@@ -21,14 +21,13 @@ let main _ =
             chunks = Generate blocks exampleGenerator
         }
     let systems gpu window = 
-        let renderer, renderCleanup = Render gpu window
         {
             InputSystems = fun _ -> ()
             DeltaSystems = fun d -> 
-                renderer (renderable entities) d
+                render (gpu, window) d
                 physics (physicsable entities) d
             CleanupSystems = fun () -> 
-                renderCleanup ()
+                ()
         }
     run systems
     0
