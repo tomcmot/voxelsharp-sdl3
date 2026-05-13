@@ -29,6 +29,7 @@ let run init =
         failwith (sprintf "Failed to create GPU device: %s" (SDL.GetError()))
     if SDL.ClaimWindowForGPUDevice (gpu,window) |> not then
         failwith (sprintf "Failed to claim window for GPU device: %s" (SDL.GetError()))
+    SDL.SetHint(SDL.Hints.RenderVulkanDebug, "1") |> ignore
     let {InputSystems=inputSystems; DeltaSystems=deltaSystems; CleanupSystems=cleanupSystems} = init gpu window
     let mutable loop = true
     while loop do

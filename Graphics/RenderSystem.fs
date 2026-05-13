@@ -25,7 +25,7 @@ let inline private shaderCounts (filename: string) =
     | "main-vert.spv" ->  
         {
             Samplers = 0u
-            UniformBuffers = 0u
+            UniformBuffers = 1u
             StorageBuffers = 0u
             StorageTextures = 0u
         }
@@ -58,11 +58,10 @@ let private loadShader gpu (filename:string) =
         Format = SDL.GPUShaderFormat.SPIRV,
         Entrypoint = main,
         NumSamplers = samplers,
-        NumUniformBuffers = uniformBuffers,
+        NumStorageTextures = storageTextures,  // match C order
         NumStorageBuffers = storageBuffers,
-        NumStorageTextures = storageTextures
+        NumUniformBuffers = uniformBuffers
     )
-
     let shader = SDL.CreateGPUShader(gpu, &shaderInfo)
     if shader = 0n then
         failwith (sprintf "Failed to create shader: %s" (SDL.GetError()))
@@ -137,10 +136,10 @@ let private uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) (vertices: V
     
     ()
 
-let mutable pipeline = 0n
-let mutable vertexBuffer = 0n
-let mutable sampler = 0n
-let mutable texture = 0n
+let mutable private pipeline = 0n
+let mutable private vertexBuffer = 0n
+let mutable private sampler = 0n
+let mutable private texture = 0n
 let render (gpu, window) d =
     //#region initialize
     if vertexBuffer = 0n then
@@ -243,8 +242,9 @@ let render (gpu, window) d =
                 Offset=0u
             )
         |]
-    SDL.BindGPUFragmentSamplers(renderPass, 0u, [|SDL.GPUTextureSamplerBinding(Sampler=sampler, Texture=texture)|], 1u)
     SDL.BindGPUVertexBuffers (renderPass, 0u, binding, 1u)
+    Camera.setCameraUniform cmdBuff (Matrix4x4.Identity * Matrix4x4.CreateRotationX((SDL.GetTicks() |> float32) / 500f))
+    SDL.BindGPUFragmentSamplers(renderPass, 0u, [|SDL.GPUTextureSamplerBinding(Sampler=sampler, Texture=texture)|], 1u)
     SDL.DrawGPUPrimitives(renderPass, 6u, 1u, 0u, 0u)
     SDL.EndGPURenderPass renderPass
     SDL.SubmitGPUCommandBuffer cmdBuff |> ignore

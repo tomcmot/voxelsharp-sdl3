@@ -1,5 +1,9 @@
 #pragma target 6.0
-
+#pragma pack_matrix(row_major)
+cbuffer Camera : register(b0, space1) {
+    matrix viewProj;
+    matrix model;
+};
 struct VSInput
 {
     float3 position : POSITION;
@@ -9,14 +13,16 @@ struct VSInput
 struct FSInput
 {
     float4 position : SV_POSITION;
-    float2 uv       : TEXCOORD0;
+    float3 fragPosition : TEXCOORD0;
+    float2 uv       : TEXCOORD1;
 };
 [shader("vertex")]
 FSInput VSMain(VSInput input)
 {
     FSInput output;
-    // output.position = mul(float4(input.position, 1.0), viewProj);
-    output.position = float4(input.position, 1.0);
+    float4 withModel = mul(float4(input.position, 1.0), model);
+    output.fragPosition = withModel.xyz;
+    output.position = mul(withModel, viewProj);
     output.uv = input.uv;
     return output;
 }

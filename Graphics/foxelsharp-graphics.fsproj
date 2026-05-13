@@ -5,6 +5,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Camera.fs" />
     <Compile Include="Texture.fs" />
     <Compile Include="ChunkRenderer.fs" />
     <Compile Include="RenderSystem.fs" />
