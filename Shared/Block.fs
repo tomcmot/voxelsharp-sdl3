@@ -11,6 +11,7 @@ type Block =
         display: string
         texture: string option
         solid: bool
+        light: int option
     }
 
 type BlockSource = private Source of Block array
@@ -20,7 +21,7 @@ let LoadBlockRegistry () : BlockSource =
     let contents = File.ReadAllText blockfile
     match Decode.Auto.fromString<Block list> contents with
         | Ok blocks -> 
-            Source (Array.ofList ({id="core:void";display= "Void"; texture= None; solid=false}::blocks))
+            Source (Array.ofList ({id="core:void";display= "Void"; texture= None; solid=false; light=None}::blocks))
         | Error e -> failwith e
 
 let get index (Source blocks) = blocks[index]

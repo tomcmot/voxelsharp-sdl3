@@ -24,7 +24,7 @@ let main _ =
         {
             InputSystems = fun _ -> ()
             DeltaSystems = fun d -> 
-                render (gpu, window) d
+                render (gpu, window) entities.chunks entities.blocks d
                 physics (physicsable entities) d
             CleanupSystems = fun () -> 
                 ()

@@ -82,6 +82,13 @@ let SetupPipeline gpu window =
             BufferSlot = 0u,
             Location = 1u,
             Offset = 12u,
+            Format= SDL.GPUVertexElementFormat.Float3
+        )
+
+        SDL.GPUVertexAttribute(
+            BufferSlot = 0u,
+            Location = 2u,
+            Offset = 24u,
             Format= SDL.GPUVertexElementFormat.Float2
         )
     |]
@@ -97,7 +104,7 @@ let SetupPipeline gpu window =
         FragmentShader = fragmentShader,
         PrimitiveType = SDL.GPUPrimitiveType.TriangleList,
         VertexInputState = SDL.GPUVertexInputState(
-            NumVertexAttributes = 2u,
+            NumVertexAttributes = 3u,
             NumVertexBuffers = 1u,
             VertexBufferDescriptions = NativeInterop.NativePtr.toNativeInt bdescPtr,
             VertexAttributes = NativeInterop.NativePtr.toNativeInt adescPtr

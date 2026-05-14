@@ -7,14 +7,16 @@ cbuffer Camera : register(b0, space1) {
 struct VSInput
 {
     float3 position : POSITION;
-    float2 uv       : TEXCOORD0;
+    float3 normal   : TEXCOORD0;
+    float2 uv       : TEXCOORD1;
 };
 
 struct FSInput
 {
-    float4 position : SV_POSITION;
+    float4 position     : SV_POSITION;
     float3 fragPosition : TEXCOORD0;
-    float2 uv       : TEXCOORD1;
+    float3 normal       : TEXCOORD1;
+    float2 uv           : TEXCOORD2;
 };
 [shader("vertex")]
 FSInput VSMain(VSInput input)
@@ -24,6 +26,7 @@ FSInput VSMain(VSInput input)
     output.fragPosition = withModel.xyz;
     output.position = mul(withModel, viewProj);
     output.uv = input.uv;
+    output.normal = input.normal;
     return output;
 }
 

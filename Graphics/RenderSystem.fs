@@ -9,20 +9,24 @@ open Vertex
 
 let mutable private pipeline = 0n
 let mutable private vertexBuffer = 0n
+let mutable private indexBuffer = 0n
+let mutable private indexCount = 0u
 let mutable private sampler = 0n
 let mutable private texture = 0n
-let render (gpu, window) d =
+let render (gpu, window) chunks blocks d =
     //#region initialize
     if vertexBuffer = 0n then
         let vertices = [|
-            {Position = Vector3(0f, 0f, 0f); UV = Vector2(1f, 0f)}
-            {Position = Vector3(1f, 1f, 0f); UV = Vector2(0f, 1f) }
-            {Position = Vector3(0f, 1f, 0f); UV = Vector2(0f, 0f) }
-            {Position = Vector3(0f, 0f, 0f); UV = Vector2(1f, 0f)}
-            {Position = Vector3(1f, 0f, 0f); UV = Vector2(1f, 1f) }
-            {Position = Vector3(1f, 1f, 0f); UV = Vector2(0f, 1f) }
+            {Position = Vector3(0f, 0f, 0f); Normal= Vector3.Zero; UV = Vector2(1f, 0f)}
+            {Position = Vector3(1f, 1f, 0f); Normal= Vector3.Zero; UV = Vector2(0f, 1f) }
+            {Position = Vector3(0f, 1f, 0f); Normal= Vector3.Zero; UV = Vector2(0f, 0f) }
+            {Position = Vector3(1f, 0f, 0f); Normal= Vector3.Zero; UV = Vector2(1f, 1f) }
         |]
+        let indexes = [|0u;1u;2u;0u;3u;1u;|]
+        // let vertices, indexes = ChunkRenderer.generateMeshGreedy Vector3.Zero chunks blocks 
         vertexBuffer <- createVertexBuffer gpu vertices
+        indexBuffer <- createIndexBuffer gpu indexes
+        indexCount <- uint indexes.Length
     if pipeline = 0n then
         pipeline <- Shader.SetupPipeline gpu window
     if sampler = 0n then
@@ -54,9 +58,11 @@ let render (gpu, window) d =
                 Offset=0u
             )
         |]
+    let ibinding = SDL.GPUBufferBinding (Buffer=indexBuffer, Offset=0u)
     SDL.BindGPUVertexBuffers (renderPass, 0u, binding, 1u)
-    Camera.setCameraUniform cmdBuff (Matrix4x4.Identity * Matrix4x4.CreateRotationX((SDL.GetTicks() |> float32) / 500f))
+    SDL.BindGPUIndexBuffer (renderPass, &ibinding, SDL.GPUIndexElementSize.IndexElementSize32Bit)
+    Camera.setCameraUniform cmdBuff Matrix4x4.Identity
     SDL.BindGPUFragmentSamplers(renderPass, 0u, [|SDL.GPUTextureSamplerBinding(Sampler=sampler, Texture=texture)|], 1u)
-    SDL.DrawGPUPrimitives(renderPass, 6u, 1u, 0u, 0u)
+    SDL.DrawGPUIndexedPrimitives(renderPass, indexCount, 1u, 0u, 0, 0u)
     SDL.EndGPURenderPass renderPass
     SDL.SubmitGPUCommandBuffer cmdBuff |> ignore

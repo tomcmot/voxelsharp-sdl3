@@ -8,6 +8,7 @@ open SDL3
 type Vertex =
     {
         Position: Vector3
+        Normal: Vector3
         UV: Vector2
     }
 
@@ -45,10 +46,10 @@ let private debugBuffer (gpu: nativeint) (buffer: nativeint) (size: uint32) =
     SDL.UnmapGPUTransferBuffer(gpu, transferBuffer)
     SDL.ReleaseGPUTransferBuffer(gpu, transferBuffer)
 
-let private uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) (vertices: Vertex array) =
+let private uploadDataToBuffer<'a when 'a:unmanaged> (gpu: nativeint) (buffer: nativeint) (data: 'a array) =
     let transferInfo = SDL.GPUTransferBufferCreateInfo(
         Usage = SDL.GPUTransferBufferUsage.Upload,
-        Size = uint32 (sizeof<Vertex> * vertices.Length)
+        Size = uint32 (sizeof<'a> * data.Length)
     )
     let transferBuffer = SDL.CreateGPUTransferBuffer(gpu, &transferInfo)
     if transferBuffer = 0n then
@@ -60,8 +61,8 @@ let private uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) (vertices: V
     let copyPass = SDL.BeginGPUCopyPass cmdBuff
 
     let transferData = SDL.MapGPUTransferBuffer(gpu, transferBuffer, false)
-    let dataSpan = Span<Vertex>(NativeInterop.NativePtr.toVoidPtr (NativeInterop.NativePtr.ofNativeInt<Vertex> transferData), vertices.Length)
-    vertices.CopyTo dataSpan
+    let dataSpan = Span<'a>(NativeInterop.NativePtr.toVoidPtr (NativeInterop.NativePtr.ofNativeInt<Vertex> transferData), data.Length)
+    data.CopyTo dataSpan
     SDL.UnmapGPUTransferBuffer(gpu, transferBuffer)
     let source = SDL.GPUTransferBufferLocation(
         TransferBuffer = transferBuffer,
@@ -70,7 +71,7 @@ let private uploadDataToBuffer (gpu: nativeint) (buffer: nativeint) (vertices: V
     let dest = SDL.GPUBufferRegion(
         Buffer = buffer,
         Offset = 0u,
-        Size = uint32 (sizeof<Vertex> * vertices.Length)
+        Size = uint32 (sizeof<'a> * data.Length)
     )
     SDL.UploadToGPUBuffer(copyPass, &source, & dest, false)
     SDL.EndGPUCopyPass copyPass
@@ -88,3 +89,12 @@ let createVertexBuffer gpu (vertices:Vertex array) =
     SDL.SetGPUBufferName (gpu, vertexBuffer, "Vertexes!")
     uploadDataToBuffer gpu vertexBuffer vertices
     vertexBuffer
+
+let createIndexBuffer gpu (indexes: uint array) =
+    let bufferInfo = SDL.GPUBufferCreateInfo(
+        Size = uint (sizeof<uint> * indexes.Length),
+        Usage = SDL.GPUBufferUsageFlags.Index
+    )
+    let indexBuffer = SDL.CreateGPUBuffer (gpu, &bufferInfo)
+    uploadDataToBuffer gpu indexBuffer indexes
+    indexBuffer
