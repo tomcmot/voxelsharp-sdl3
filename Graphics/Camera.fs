@@ -1,3 +1,4 @@
+#nowarn "9"
 module Camera
 open System
 open System.Numerics
