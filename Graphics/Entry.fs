@@ -13,7 +13,7 @@ type Systems =
 let mutable private lastTime = 0UL
 
 let private tick () =
-    let currentTime = SDL.GetTicksNS()
+    let currentTime = SDL.GetTicks()
     let delta = float32 (currentTime - lastTime) / 1000f
     lastTime <- currentTime
     delta
@@ -34,6 +34,7 @@ let run init =
     let mutable loop = true
     while loop do
         let delta = tick()
+        printf "delta %f\n" delta
         let mutable event = SDL.Event()
         while SDL.PollEvent &event do
             if EnumOfValue event.Type = SDL.EventType.Quit then

@@ -13,7 +13,7 @@ let mutable private indexBuffer = 0n
 let mutable private indexCount = 0u
 let mutable private sampler = 0n
 let mutable private texture = 0n
-let render (gpu, window) chunks blocks d =
+let render (gpu, window) (entities:Graphics.Query.IRender) d =
     //#region initialize
     if vertexBuffer = 0n then
         let vertices = [|
@@ -23,7 +23,7 @@ let render (gpu, window) chunks blocks d =
             {Position = Vector3(1f, 0f, 0f); Normal= Vector3.Zero; UV = Vector2(1f, 1f) }
         |]
         let indexes = [|0u;1u;2u;0u;3u;1u;|]
-        // let vertices, indexes = ChunkRenderer.generateMeshGreedy Vector3.Zero chunks blocks 
+        // let vertices, indexes = ChunkRenderer.generateMeshGreedy Vector3.Zero entities.Chunk entities.Blocks 
         vertexBuffer <- createVertexBuffer gpu vertices
         indexBuffer <- createIndexBuffer gpu indexes
         indexCount <- uint indexes.Length
@@ -61,7 +61,7 @@ let render (gpu, window) chunks blocks d =
     let ibinding = SDL.GPUBufferBinding (Buffer=indexBuffer, Offset=0u)
     SDL.BindGPUVertexBuffers (renderPass, 0u, binding, 1u)
     SDL.BindGPUIndexBuffer (renderPass, &ibinding, SDL.GPUIndexElementSize.IndexElementSize32Bit)
-    Camera.setCameraUniform cmdBuff Matrix4x4.Identity
+    Camera.setCameraUniform cmdBuff entities.PlayerPosition Matrix4x4.Identity
     SDL.BindGPUFragmentSamplers(renderPass, 0u, [|SDL.GPUTextureSamplerBinding(Sampler=sampler, Texture=texture)|], 1u)
     SDL.DrawGPUIndexedPrimitives(renderPass, indexCount, 1u, 0u, 0, 0u)
     SDL.EndGPURenderPass renderPass

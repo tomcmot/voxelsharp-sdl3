@@ -1,17 +1,10 @@
-﻿open Entry
+﻿open System.Numerics
+open Entities
+open Entry
 open RenderSystem
-open Physics
+open Physics.System
 open Shared.Block
 open Shared.Chunk
-let renderable e = e
-let physicsable e = e
-
-type Entities =
-    {
-        blocks: BlockSource
-        chunks: Chunk
-    }
-
 [<EntryPoint>]
 let main _ =
     let blocks = LoadBlockRegistry ()
@@ -19,13 +12,19 @@ let main _ =
         {
             blocks = blocks
             chunks = Generate blocks exampleGenerator
+            player = 0
+            facing = [| Vector3(0f,0f,1f)|]
+            positions = [|Vector3.Zero|]
+            velocities = [|Vector3.Zero|]
         }
     let systems gpu window = 
         {
-            InputSystems = fun _ -> ()
+            InputSystems = fun e -> 
+                Input.System.handleMouseEvent entities e
             DeltaSystems = fun d -> 
-                render (gpu, window) entities.chunks entities.blocks d
-                physics (physicsable entities) d
+                Input.System.handleInputState entities d
+                physics entities d
+                render (gpu, window) entities d
             CleanupSystems = fun () -> 
                 ()
         }

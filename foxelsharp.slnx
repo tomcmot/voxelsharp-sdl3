@@ -11,4 +11,5 @@
   <Folder Name="/Shared/">
     <Project Path="Shared/foxelsharp-shared.fsproj" />
   </Folder>
+  <Project Path="Input/foxelsharp-input.fsproj" />
 </Solution>
